@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI phân loại rác thải</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+  <style>
+    body{font-family:Arial,sans-serif;background:#f3f6fa;color:#172033;margin:0;padding:24px}
+    main{max-width:720px;margin:30px auto;background:white;padding:24px;border-radius:16px;box-shadow:0 5px 24px #0001}
+    h1{margin-top:0;color:#176b45} p{line-height:1.5}
+    button,label.upload{display:inline-block;background:#176b45;color:white;border:0;border-radius:8px;padding:11px 16px;margin:6px 6px 6px 0;cursor:pointer;font-size:15px}
+    input{margin:10px 0} #preview{display:block;max-width:100%;max-height:300px;margin:16px auto;border-radius:10px}
+    .result{padding:12px;margin:9px 0;background:#eef5f0;border-radius:8px}
+    #status{color:#555;margin-top:12px}
+  </style>
+</head>
+<body>
+<main>
+  <h1>♻️ AI phân loại rác thải</h1>
+  <p>Chọn một ảnh rác từ máy tính. Mô hình AI của bạn sẽ dự đoán: rác thải nhựa, rác thải giấy hoặc rác thải kim loại.</p>
+  <input id="imageInput" type="file" accept="image/*">
+  <img id="preview" alt="Ảnh bạn chọn" hidden>
+  <button id="predictBtn" disabled>Phân loại rác</button>
+  <div id="status">Đang chờ tải mô hình...</div>
+  <section id="results"></section>
+</main>
+<script>
+let model;
+const statusEl = document.getElementById('status');
+const input = document.getElementById('imageInput');
+const preview = document.getElementById('preview');
+const predictBtn = document.getElementById('predictBtn');
+const results = document.getElementById('results');
+
+async function loadModel(){
+  try{
+    model = await tmImage.load('./model.json','./metadata.json');
+    statusEl.textContent = 'Đã tải mô hình thành công. Hãy chọn ảnh rác để nhận diện.';
+  }catch(err){
+    statusEl.textContent = 'Chưa tải được mô hình. Hãy kiểm tra model.json, metadata.json, weights.bin nằm cùng thư mục và mở trang qua máy chủ cục bộ (không mở bằng cách nhấp đúp file).';
+    console.error(err);
+  }
+}
+input.addEventListener('change',()=>{
+  const file = input.files && input.files[0];
+  if(!file) return;
+  preview.src = URL.createObjectURL(file);
+  preview.hidden = false;
+  results.innerHTML = '';
+  preview.onload = ()=>{predictBtn.disabled = false;};
+});
+predictBtn.addEventListener('click',async()=>{
+  if(!model || !preview.src) return;
+  predictBtn.disabled = true;
+  statusEl.textContent = 'AI đang phân tích ảnh...';
+  try{
+    const predictions = await model.predict(preview);
+    predictions.sort((a,b)=>b.probability-a.probability);
+    results.innerHTML = '';
+    predictions.forEach(p=>{
+      const item = document.createElement('div');
+      item.className = 'result';
+      item.textContent = `${p.className}: ${(p.probability*100).toFixed(1)}%`;
+      results.appendChild(item);
+    });
+    statusEl.textContent = 'Hoàn tất! Kết quả cao nhất là: ' + predictions[0].className;
+  }catch(err){
+    statusEl.textContent = 'Có lỗi khi phân loại ảnh. Hãy thử ảnh khác.';
+    console.error(err);
+  }finally{predictBtn.disabled = false;}
+});
+loadModel();
+</script>
+</body>
+</html>
